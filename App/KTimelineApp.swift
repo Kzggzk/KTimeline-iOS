@@ -62,23 +62,34 @@ private struct ClockRoot: View {
         TimelineView(.everyMinute) { tick in
             let moment = selection ?? (abs(tick.date.timeIntervalSince(now)) < 60 ? max(now, tick.date) : Date())
             let board = Board(date: moment, zone: city.zone)
-            TabView(selection: $page) {
+            VStack(spacing: 0) {
                 surface(board) {
-                    MarketBoard(board: board, zh: zh, saved: Set(favorites.split(separator: ",").map(String.init)),
-                                selectDate: { selection = $0 }, selectMarket: { panel = .venue($0) })
+                    ZStack {
+                        MarketBoard(board: board, zh: zh, saved: Set(favorites.split(separator: ",").map(String.init)),
+                                    selectDate: { selection = $0 }, selectMarket: { panel = .venue($0) })
+                            .opacity(page == 0 ? 1 : 0)
+                            .allowsHitTesting(page == 0)
+                            .accessibilityHidden(page != 0)
+                        if page == 1 {
+                            Agenda(board: board, zh: zh, live: selection == nil, show: { panel = .venue($0) })
+                        } else if page == 2 {
+                            ScrollView {
+                                FXView(date: board.date, zone: board.zone, zh: zh)
+                                    .padding(.bottom, 20)
+                            }
+                        }
+                    }.frame(maxWidth: .infinity, maxHeight: .infinity).clipped()
                 }
-                .tabItem { Label(zh ? "市场" : "Markets", systemImage: "chart.bar.xaxis") }.tag(0)
-                surface(board) {
-                    Agenda(board: board, zh: zh, live: selection == nil, show: { panel = .venue($0) })
-                }
-                .tabItem { Label(zh ? "日程" : "Agenda", systemImage: "clock") }.tag(1)
-                surface(board) {
-                    ScrollView {
-                        FXView(date: board.date, zone: board.zone, zh: zh)
-                            .padding(.bottom, 20)
+                VStack(spacing: 0) {
+                    Divider()
+                    HStack(spacing: 0) {
+                        sectionButton(0, zh ? "市场" : "Markets", "chart.bar.xaxis")
+                        sectionButton(1, zh ? "日程" : "Agenda", "clock")
+                        sectionButton(2, zh ? "外汇" : "FX", "globe")
                     }
                 }
-                .tabItem { Label(zh ? "外汇" : "FX", systemImage: "globe") }.tag(2)
+                .background(KTColor.surface.ignoresSafeArea(edges: .bottom))
+                .layoutPriority(1)
             }
             .sheet(item: $panel) { value in
                 switch value {
@@ -150,7 +161,21 @@ private struct ClockRoot: View {
         }
         .padding(.horizontal, 18).frame(maxHeight: .infinity, alignment: .top)
         .background(KTColor.background.ignoresSafeArea())
-        .toolbarBackground(KTColor.surface, for: .tabBar)
+    }
+
+    private func sectionButton(_ index: Int, _ title: String, _ icon: String) -> some View {
+        Button { page = index } label: {
+            VStack(spacing: 4) {
+                Image(systemName: icon).font(.system(size: 20, weight: .semibold))
+                Text(title).font(.caption.weight(.semibold))
+            }
+            .foregroundStyle(page == index ? KTColor.accent : Color.secondary)
+            .frame(maxWidth: .infinity, minHeight: 58)
+            .contentShape(Rectangle())
+        }.buttonStyle(.plain)
+            .accessibilityLabel(title)
+            .accessibilityIdentifier("section." + String(index))
+            .accessibilityAddTraits(page == index ? .isSelected : [])
     }
 }
 

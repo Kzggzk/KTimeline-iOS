@@ -86,6 +86,8 @@ struct MarketLine: Identifiable {
             if let end = status.nextChange, let next = status.nextOpen,
                MarketClock.localDateKey(end, zone: market.zone) == MarketClock.localDateKey(next, zone: market.zone),
                next.timeIntervalSince(end) <= 3 * 3600 {
+                if market.group == .stocks { return zh ? "午休" : "Lunch" }
+                if market.group == .digital { return zh ? "维护" : "Pause" }
                 return zh ? "暂停" : "Break"
             }
             return zh ? "收盘" : "Close"
@@ -172,8 +174,8 @@ struct ZoneClock: View {
                           systemImage: live ? "dot.radiowaves.left.and.right" : "arrow.counterclockwise")
                         .font(.subheadline.weight(.semibold)).foregroundStyle(live ? KTColor.accent : KTColor.gold)
                 }.accessibilityIdentifier("clock.live")
-                Text(zh ? "\(board.active) 开市 · \(board.approximate) 预计开市" :
-                        "\(board.active) open · \(board.approximate) est.")
+                Text(zh ? "\(board.active + board.approximate) 开市 · 含 \(board.approximate) 个估算" :
+                        "\(board.active + board.approximate) open (\(board.approximate) est.)")
                     .font(.caption.weight(.medium)).foregroundStyle(.secondary)
                     .minimumScaleFactor(0.7).lineLimit(1)
             }

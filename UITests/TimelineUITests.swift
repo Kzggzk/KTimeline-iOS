@@ -26,9 +26,9 @@ final class TimelineUITests: XCTestCase {
         defer { app.terminate() }
         let zh = language == "zh"
         let prefix = "KT-\(language)-\(theme)"
-        let markets = app.tabBars.buttons[zh ? "市场" : "Markets"].firstMatch
-        let agenda = app.tabBars.buttons[zh ? "日程" : "Agenda"].firstMatch
-        let fx = app.tabBars.buttons[zh ? "外汇" : "FX"].firstMatch
+        let markets = app.buttons["section.0"].firstMatch
+        let agenda = app.buttons["section.1"].firstMatch
+        let fx = app.buttons["section.2"].firstMatch
         let nyse = app.buttons["market.NYSE"].firstMatch
         let close = app.buttons["detail.close"].firstMatch
         let favorite = app.buttons["detail.favorite"].firstMatch

@@ -62,7 +62,7 @@ struct MarketBoard: View {
                     TextField(zh ? "市场或代码" : "Market or symbol", text: $query)
                         .textFieldStyle(.plain).autocorrectionDisabled().font(.subheadline)
                 } else {
-                    Text(zh ? "\(rows.count) 个市场" : "\(rows.count) markets")
+                    Text(zh ? "\(rows.count) 个市场" : (rows.count == 1 ? "1 market" : "\(rows.count) markets"))
                         .foregroundStyle(.secondary).font(.caption)
                     Spacer()
                 }
@@ -155,6 +155,13 @@ private struct MarketStrip: View {
     let board: Board
     let zh: Bool
     let favorite: Bool
+    private var localStamp: String {
+        let marketDay = MarketClock.localDateKey(board.date, zone: line.market.zone)
+        let displayDay = MarketClock.localDateKey(board.date, zone: board.zone)
+        let datePart = marketDay == displayDay ? "" : String(marketDay.suffix(5)).replacingOccurrences(of: "-", with: "/") + " "
+        return line.id + "  " + datePart + ClockText.hm(board.date, line.market.zone)
+    }
+
     var stateColor: Color {
         switch line.status.state {
         case .open: return KTColor.accent
@@ -177,7 +184,7 @@ private struct MarketStrip: View {
             }
             SessionBar(line: line, board: board)
             HStack(alignment: .firstTextBaseline, spacing: 5) {
-                Text(line.id + "  " + ClockText.hm(board.date, line.market.zone))
+                Text(localStamp)
                     .font(.system(.caption, design: .monospaced))
                 Spacer(minLength: 0)
                 Text(line.next(board.zone, board.day, zh)).font(.caption.weight(.medium)).monospacedDigit()
@@ -205,7 +212,10 @@ private struct SessionBar: View {
                 context.fill(Path(roundedRect: rect, cornerRadius: min(3, rect.width / 2)), with: .color(shade))
             }
             bar(board.day.start, board.day.end, KTColor.line)
-            for span in line.spans {
+            if line.market.isContinuous {
+                bar(board.day.start, board.day.end, KTColor.accent)
+            }
+            for span in line.spans where line.market.isContinuous == false {
                 let hour = ClockText.parts(span.start, line.market.zone).hour ?? 0
                 let overnight = line.market.group == .futures && hour >= 17
                 let shade = overnight ? KTColor.night : KTColor.accent
