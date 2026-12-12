@@ -1,0 +1,220 @@
+name: K Timeline TestFlight upload
+
+"on":
+  workflow_dispatch:
+    inputs:
+      verify_run:
+        description: Successful main verification run ID, not run number
+        type: string
+        required: true
+      review_digest:
+        description: SHA-256 of the manifest reviewed image by image
+        type: string
+        required: true
+      visual_review:
+        description: I inspected all attached PNGs and found no layout defects
+        type: boolean
+        default: false
+        required: true
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: kt-testflight
+  cancel-in-progress: false
+
+jobs:
+  evidence:
+    if: github.ref == 'refs/heads/main' && inputs.visual_review
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      generator: ${{ steps.validate.outputs.generator }}
+      xcode_build: ${{ steps.validate.outputs.xcode_build }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Verify workflow identity, branch, commit, run attempt and every image
+        id: validate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERIFY_RUN: ${{ inputs.verify_run }}
+          REVIEW_DIGEST: ${{ inputs.review_digest }}
+        run: |
+          set -euo pipefail
+          [[ "$VERIFY_RUN" =~ ^[0-9]+$ && "$REVIEW_DIGEST" =~ ^[0-9a-f]{64}$ ]]
+          run="$RUNNER_TEMP/run.json"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$VERIFY_RUN" > "$run"
+          jq -e --arg sha "$GITHUB_SHA" --arg repo "$GITHUB_REPOSITORY" '
+            .head_sha == $sha and .head_branch == "main" and .head_repository.full_name == $repo
+            and .path == ".github/workflows/verify.yml"
+            and (.event == "push" or .event == "workflow_dispatch")
+            and .status == "completed" and .conclusion == "success"' "$run"
+          VERIFY_ATTEMPT=$(jq -er .run_attempt "$run")
+          export VERIFY_ATTEMPT
+          evidence="$RUNNER_TEMP/evidence"
+          gh run download "$VERIFY_RUN" --repo "$GITHUB_REPOSITORY" --dir "$evidence" \
+            --name "kt-review-$VERIFY_RUN-$VERIFY_ATTEMPT"
+          python3 verify_project.py --review "$evidence"
+          jq -er '"generator=" + .generator, "xcode_build=" + (.xcode | split("\n") | last)' \
+            "$evidence/manifest.json" >> "$GITHUB_OUTPUT"
+          printf 'Visual review attested by %s for commit %s and manifest %s.\n' \
+            "$GITHUB_ACTOR" "$GITHUB_SHA" "$REVIEW_DIGEST" >> "$GITHUB_STEP_SUMMARY"
+  upload:
+    needs: evidence
+    if: github.ref == 'refs/heads/main' && needs.evidence.result == 'success'
+    runs-on: macos-15
+    environment: testflight
+    timeout-minutes: 65
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Check out the reviewed toolchain and generate the project
+        env:
+          VERIFIED_GENERATOR: ${{ needs.evidence.outputs.generator }}
+          VERIFIED_XCODE: ${{ needs.evidence.outputs.xcode_build }}
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = arm64
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          command -v xcodegen >/dev/null || brew install xcodegen
+          brew install asc
+          test "$(xcodegen --version)" = "$VERIFIED_GENERATOR"
+          test "$(xcodebuild -version | tail -1)" = "$VERIFIED_XCODE"
+          mkdir -p Generated
+          xcodegen generate --spec project.yml
+          asc builds upload --help > "$RUNNER_TEMP/upload-options.txt" 2>&1
+          grep -q -- '--wait' "$RUNNER_TEMP/upload-options.txt"
+      - name: Sign app and widget with matching distribution profiles and export privately
+        env:
+          TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          DIST_P12: ${{ secrets.DISTRIBUTION_P12_B64 }}
+          DIST_PASSPHRASE: ${{ secrets.DISTRIBUTION_P12_PASSWORD }}
+          MAIN_PROFILE: ${{ secrets.APP_PROFILE_B64 }}
+          WIDGET_PROFILE: ${{ secrets.WIDGET_PROFILE_B64 }}
+        run: |
+          set -euo pipefail
+          umask 077
+          : "${TEAM_ID:?}" "${DIST_P12:?}" "${DIST_PASSPHRASE:?}" "${MAIN_PROFILE:?}" "${WIDGET_PROFILE:?}"
+          private=$(mktemp -d "$RUNNER_TEMP/kt-sign.XXXXXXXX")
+          kc="$private/session.keychain-db"
+          profiles="$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
+          mkdir -p "$profiles"
+          export PRIVATE_DIR="$private"
+          cleanup() {
+            security delete-keychain "$kc" >/dev/null 2>&1 || true
+            for kind in app widget; do
+              if test -f "$private/$kind.installed"; then
+                rm -f "$profiles/$(cat "$private/$kind.installed").mobileprovision"
+              fi
+            done
+            rm -rf "$private"
+          }
+          trap cleanup EXIT
+          session_pass=$(openssl rand -hex 32)
+          printf '%s' "$DIST_P12" | base64 -D > "$private/distribution.p12"
+          printf '%s' "$MAIN_PROFILE" | base64 -D > "$private/app.mobileprovision"
+          printf '%s' "$WIDGET_PROFILE" | base64 -D > "$private/widget.mobileprovision"
+          unset DIST_P12 MAIN_PROFILE WIDGET_PROFILE
+          security create-keychain -p "$session_pass" "$kc"
+          security set-keychain-settings -lut 3600 "$kc"
+          security unlock-keychain -p "$session_pass" "$kc"
+          security import "$private/distribution.p12" -k "$kc" -P "$DIST_PASSPHRASE" \
+            -T /usr/bin/codesign -T /usr/bin/security >/dev/null 2>&1
+          unset DIST_PASSPHRASE
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$session_pass" "$kc" >/dev/null
+          unset session_pass
+          security list-keychains -d user -s "$kc"
+          security find-identity -v -p codesigning "$kc" > "$private/identities"
+          for kind in app widget; do
+            security cms -D -i "$private/$kind.mobileprovision" > "$private/$kind.plist"
+          done
+          python3 - <<'PY'
+          import datetime, hashlib, os, pathlib, plistlib, re
+          p = pathlib.Path(os.environ["PRIVATE_DIR"])
+          team = os.environ["TEAM_ID"]
+          identities = set(re.findall(r'\b([A-F0-9]{40}) "(?:Apple|iPhone) Distribution',
+                                      (p / "identities").read_text()))
+          entries = {}
+          for kind, bundle in (("app", "com.kzg.ktimeline"), ("widget", "com.kzg.ktimeline.widget")):
+              profile = plistlib.loads((p / f"{kind}.plist").read_bytes())
+              ent = profile["Entitlements"]
+              uid = profile["UUID"]
+              expires = profile["ExpirationDate"].replace(tzinfo=datetime.timezone.utc)
+              if not (team in profile["TeamIdentifier"] and
+                      ent.get("application-identifier") == team + "." + bundle and
+                      ent.get("beta-reports-active") and not ent.get("get-task-allow") and
+                      not profile.get("ProvisionsAllDevices") and "ProvisionedDevices" not in profile and
+                      expires > datetime.datetime.now(datetime.timezone.utc) and
+                      re.fullmatch(r"[a-fA-F0-9-]{36}", uid)):
+                  raise SystemExit(f"Check the {kind} App Store profile and its team, identifier and expiry.")
+              identities &= {hashlib.sha1(cert).hexdigest().upper() for cert in profile["DeveloperCertificates"]}
+              entries[bundle] = uid
+              (p / f"{kind}.uuid").write_text(uid)
+          if len(identities) != 1:
+              raise SystemExit("Expected one distribution identity shared by both profiles.")
+          identity = identities.pop()
+          (p / "identity").write_text(identity)
+          options = dict(method="app-store-connect", destination="export", signingStyle="manual",
+                         teamID=team, signingCertificate=identity, provisioningProfiles=entries,
+                         manageAppVersionAndBuildNumber=False, uploadSymbols=False)
+          (p / "export.plist").write_bytes(plistlib.dumps(options))
+          PY
+          for kind in app widget; do
+            uid=$(cat "$private/$kind.uuid")
+            test ! -e "$profiles/$uid.mobileprovision"
+            cp "$private/$kind.mobileprovision" "$profiles/$uid.mobileprovision"
+            cp "$private/$kind.uuid" "$private/$kind.installed"
+          done
+          archive="$private/KTimeline.xcarchive"
+          xcodebuild -project KTimeline.xcodeproj -scheme KTimeline -configuration Release \
+            -destination generic/platform=iOS -archivePath "$archive" archive \
+            DEVELOPMENT_TEAM="$TEAM_ID" CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="$(cat "$private/identity")" \
+            KT_APP_PROFILE="$(cat "$private/app.uuid")" KT_WIDGET_PROFILE="$(cat "$private/widget.uuid")" \
+            CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT" >"$private/archive.log" 2>&1 \
+            || { echo 'Release archive failed. Check distribution signing and the release configuration.'; exit 1; }
+          xcodebuild -exportArchive -archivePath "$archive" -exportOptionsPlist "$private/export.plist" \
+            -exportPath "$RUNNER_TEMP/export" >"$private/export.log" 2>&1 \
+            || { echo 'App Store IPA export failed. Check both profiles and certificate validity.'; exit 1; }
+          test -s "$RUNNER_TEMP/export/KTimeline.ipa"
+      - name: Upload once to App Store Connect and wait for processing
+        env:
+          ASC_BYPASS_KEYCHAIN: "1"
+          ASC_NO_UPDATE: "1"
+          ASC_KEY_TYPE: team
+          ASC_APP_ID: ${{ secrets.ASC_APP_ID }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_PRIVATE_KEY_B64: ${{ secrets.ASC_PRIVATE_KEY_B64 }}
+        run: |
+          set -euo pipefail
+          umask 077
+          : "${ASC_APP_ID:?}" "${ASC_KEY_ID:?}" "${ASC_ISSUER_ID:?}" "${ASC_PRIVATE_KEY_B64:?}"
+          trap 'rm -rf "$RUNNER_TEMP/export" "$RUNNER_TEMP/asc-output"' EXIT
+          mkdir -p "$RUNNER_TEMP/asc-output"
+          asc builds upload --app "$ASC_APP_ID" --ipa "$RUNNER_TEMP/export/KTimeline.ipa" \
+            --wait --output json >"$RUNNER_TEMP/asc-output/receipt.json" 2>"$RUNNER_TEMP/asc-output/log" \
+            || { echo 'Upload or processing wait incomplete. Check App Store Connect before retrying.'; exit 1; }
+          build="$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT"
+          record="$RUNNER_TEMP/asc-output/build.json"
+          for delay in 0 15 30 60 120 180; do
+            sleep "$delay"
+            if asc builds info --app "$ASC_APP_ID" --platform IOS --build-number "$build" --output json \
+              >"$record" 2>"$RUNNER_TEMP/asc-output/query.log" &&
+              jq -e --arg n "$build" '
+                [.. | objects | select(.version? == $n and .processingState? == "VALID")] | length > 0
+              ' "$record" >/dev/null; then
+              printf 'Apple processing state VALID for iOS build %s from %s. No review submitted.\n' \
+                "$build" "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+          done
+          echo 'Upload sent but VALID is unconfirmed. Inspect the build in App Store Connect before retrying.'
+          exit 1
