@@ -1,0 +1,66 @@
+name: K Timeline verification
+
+"on":
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kt-verify-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: macos-15
+    timeout-minutes: 45
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify public source tree and history
+        run: python3 verify_project.py --history
+      - name: Confirm the compiler and generate the Xcode project
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = arm64
+          xcodebuild -version | grep -Fx 'Xcode 26.3'
+          command -v xcodegen >/dev/null || brew install xcodegen
+          xcodegen --version
+          mkdir -p Generated
+          xcodegen generate --spec project.yml
+      - name: Run every unit and UI test separately on the same simulator
+        run: |
+          set -euo pipefail
+          cd "$GITHUB_WORKSPACE"
+          runtime=com.apple.CoreSimulator.SimRuntime.iOS-26-2
+          device=$(xcrun simctl create KT-CI com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro "$runtime")
+          trap 'xcrun simctl delete "$device" || true' EXIT
+          xcrun simctl boot "$device"
+          xcrun simctl bootstatus "$device" -b
+          args=(-project KTimeline.xcodeproj -scheme KTimeline -configuration Debug
+                -destination "platform=iOS Simulator,id=$device"
+                -derivedDataPath "$RUNNER_TEMP/DD" -parallel-testing-enabled NO)
+          for suite in KTimelineTests KTimelineUITests; do
+            result="$RUNNER_TEMP/$suite.xcresult"
+            xcodebuild test "${args[@]}" "-only-testing:$suite" -resultBundlePath "$result"
+            xcrun xcresulttool get test-results summary --path "$result" > "$RUNNER_TEMP/$suite.json"
+          done
+          xcrun xcresulttool export attachments --path "$RUNNER_TEMP/KTimelineUITests.xcresult" \
+            --output-path "$RUNNER_TEMP/attachments"
+          python3 verify_project.py --collect "$RUNNER_TEMP"
+      - name: Upload named screenshots and verification evidence only
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: kt-review-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/review/
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0

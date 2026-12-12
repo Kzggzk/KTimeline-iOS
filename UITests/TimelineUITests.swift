@@ -1,0 +1,136 @@
+import CoreGraphics
+import Foundation
+import XCTest
+
+final class TimelineUITests: XCTestCase {
+    @MainActor
+    func testChineseLight() throws { try record(language: "zh", theme: "light") }
+
+    @MainActor
+    func testChineseDark() throws { try record(language: "zh", theme: "dark") }
+
+    @MainActor
+    func testEnglishLight() throws { try record(language: "en", theme: "light") }
+
+    @MainActor
+    func testEnglishDark() throws { try record(language: "en", theme: "dark") }
+
+    @MainActor
+    private func record(language: String, theme: String) throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-kt-testing", "-kt-language", language, "-kt-theme", theme
+        ]
+        app.launch()
+        defer { app.terminate() }
+        let zh = language == "zh"
+        let prefix = "KT-\(language)-\(theme)"
+        let markets = app.tabBars.buttons[zh ? "市场" : "Markets"].firstMatch
+        let agenda = app.tabBars.buttons[zh ? "日程" : "Agenda"].firstMatch
+        let fx = app.tabBars.buttons[zh ? "外汇" : "FX"].firstMatch
+        let nyse = app.buttons["market.NYSE"].firstMatch
+        let close = app.buttons["detail.close"].firstMatch
+        let favorite = app.buttons["detail.favorite"].firstMatch
+
+        try visible(markets, in: app)
+        try visible(nyse, in: app)
+        capture("\(prefix)-01-home")
+
+        nyse.tap()
+        try visible(close, in: app)
+        try visible(favorite, in: app)
+        XCTAssertFalse(close.frame.intersects(favorite.frame))
+        let canAdd = zh ? "收藏" : "Add to favorites"
+        let canRemove = zh ? "取消收藏" : "Remove from favorites"
+        if favorite.label == canRemove {
+            favorite.tap()
+            try waitFor("cleared NYSE favorite") { favorite.label == canAdd }
+        }
+        XCTAssertEqual(favorite.label, canAdd)
+        capture("\(prefix)-02-detail")
+        favorite.tap()
+        try waitFor("saved NYSE favorite") { favorite.label == canRemove }
+        try visible(close, in: app)
+        close.tap()
+        try waitFor("detail dismissal") { close.exists == false }
+        try visible(nyse, in: app)
+
+        for (group, symbol, page) in [
+            ("digital", "BTC", "03-digital"),
+            ("futures", "GC", "04-futures"),
+            ("starred", "NYSE", "05-starred")
+        ] {
+            try selectFilter(group, in: app)
+            try visible(app.buttons["market.\(symbol)"].firstMatch, in: app)
+            capture("\(prefix)-\(page)")
+        }
+
+        try visible(agenda, in: app)
+        agenda.tap()
+        try waitFor("agenda tab activation") { agenda.isSelected }
+        try visible(app.descendants(matching: .any)["agenda.root"].firstMatch, in: app, control: false)
+        capture("\(prefix)-06-agenda")
+
+        try visible(fx, in: app)
+        fx.tap()
+        try waitFor("FX tab activation") { fx.isSelected }
+        let fxPage = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier IN %@", ["fx.root", "fx.page"] as NSArray)).firstMatch
+        try visible(fxPage, in: app, control: false)
+        capture("\(prefix)-07-fx")
+    }
+
+    @MainActor
+    private func selectFilter(_ group: String, in app: XCUIApplication) throws {
+        let filter = app.buttons["filter.\(group)"].firstMatch
+        try visible(filter, in: app)
+        filter.tap()
+        try waitFor("selected \(group) filter") { filter.isSelected }
+    }
+
+    /// Require the frame to settle before recording, including after sheet transitions.
+    @MainActor
+    private func visible(_ element: XCUIElement, in app: XCUIApplication, control: Bool = true) throws {
+        guard element.waitForExistence(timeout: 12) else {
+            throw VerificationIssue(reason: "Missing element: \(element)")
+        }
+        var previous: CGRect?
+        try waitFor("visible, stable frame for \(element.identifier)") {
+            guard element.exists else { return false }
+            let frame = element.frame
+            let viewport = app.frame.insetBy(dx: -1, dy: -1)
+            guard frame.isEmpty == false, viewport.intersects(frame) else { return false }
+            if control {
+                guard element.isEnabled, element.isHittable, viewport.contains(frame) else { return false }
+            }
+            defer { previous = frame }
+            return previous == frame
+        }
+    }
+
+    @MainActor
+    private func waitFor(_ description: String, condition: () -> Bool) throws {
+        let clock = ContinuousClock()
+        let cutoff = clock.now.advanced(by: .seconds(8))
+        repeat {
+            if condition() { return }
+            RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.08))
+        } while clock.now < cutoff
+        throw VerificationIssue(reason: "Timed out waiting for \(description)")
+    }
+
+    @MainActor
+    private func capture(_ name: String) {
+        let png = XCUIScreen.main.screenshot().pngRepresentation
+        let attachment = XCTAttachment(data: png, uniformTypeIdentifier: "public.png")
+        attachment.name = name + ".png"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    private struct VerificationIssue: Error, CustomStringConvertible {
+        let reason: String
+        var description: String { reason }
+    }
+}
