@@ -1,0 +1,27 @@
+{
+  "platform": "IOS",
+  "bundleId": "com.kzg.ktimeline",
+  "widgetBundleId": "com.kzg.ktimeline.widget",
+  "primaryLocale": "zh-Hans",
+  "version": "1.0.0",
+  "sku": "KZG-KTL-IOS-001",
+  "releaseType": "AFTER_APPROVAL",
+  "category": "FINANCE",
+  "supportUrl": "https://github.com/Kzggzk/KTimeline-iOS/issues",
+  "privacyUrl": "https://github.com/Kzggzk/KTimeline-iOS/blob/main/PRIVACY.md",
+  "localizations": {
+    "zh-Hans": {
+      "name": "K Timeline 全球市场时钟",
+      "subtitle": "一条时间轴，看清开盘、休市与重叠时段",
+      "keywords": "开盘,收盘,港股,美股,期货,外汇,时区,夏令时,倒计时,交易日历,市场时钟",
+      "description": "北京时间今晚几点开美股？港股午休还有多久？纽约和伦敦今天重叠几小时？\n\nK Timeline 把 38 项股票、数字资产与期货市场时段放到同一条时间轴。选择显示时区，拖动刻度预览，一分钟一步微调。点击市场查看当地时间、下次开收盘倒计时和未来七天的安排。\n\n• 比较北京、纽约、伦敦、迪拜、东京、香港、UTC 或设备时区\n• 按交易所当地日期独立换算夏令时、跨日时段与午间休市\n• 收藏关注的市场，按时间查看下一次开盘、休市和复市\n• 对比四个外汇活跃窗口，查看当日或下次重叠时间\n• 在桌面小组件查看纽约、香港和上海的交易安排\n\n使用设备系统时间与离线计划日历。≈ 表示估算，可能不包含临时休市、特定合约或未核实的假期安排。外汇窗口仅供参考。请以交易所和经纪商通知为准。\n\n无需账户，不采集个人数据。不提供实时报价、交易执行或投资建议。"
+    },
+    "en-US": {
+      "name": "K Timeline: Market Clock",
+      "subtitle": "Global sessions in one view",
+      "keywords": "exchange,calendar,trading,hours,countdown,forex,stock,futures,timezone,holiday,session,widget",
+      "description": "When does New York open in your time zone? How long until Hong Kong returns from lunch? See how London and New York overlap as daylight saving changes.\n\nCompare 38 stock, digital asset and futures schedules on a shared timeline. Choose a time zone, drag the ruler to preview a moment and adjust it by the minute. Tap any market for its local clock, next session change and seven-day schedule.\n\n• Switch between Beijing, New York, London, Dubai, Tokyo, Hong Kong, UTC and your device's time zone.\n• Track breaks, overnight sessions and scheduled early closes.\n• Save markets and sort upcoming events by time.\n• Compare four regional FX activity windows and their overlaps.\n• Add a Home Screen widget for New York, Hong Kong and Shanghai.\n\nUses your device clock and an offline schedule. An ≈ indicates estimates that may exclude holiday or contract exceptions. FX windows are indicative. Check official notices for changes and trading halts.\n\nNo account required. No personal data collected. K Timeline does not provide live prices, order execution or investment advice."
+    }
+  },
+  "reviewNotes": "No sign-in or subscription is required. Tap the clock to select a date and the live control to return to the present. Open a market row to see its time-zone conversion, weekly schedule, source website and star control. A Saturday may show most exchanges closed. The app is an offline schedule reference without brokerage execution or live price data. The chart of archived estimates is marked separately."
+}
