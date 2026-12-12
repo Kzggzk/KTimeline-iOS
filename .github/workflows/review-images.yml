@@ -17,7 +17,7 @@ jobs:
       - name: Download only the public test fixture from the verified main run
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16603497480/zip" > review.zip
+        run: gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16634642000/zip" > review.zip
       - name: Verify artifact, manifest and all PNGs, then stream the four selected captures
         env:
           VIEW: ${{ matrix.view }}
@@ -25,12 +25,12 @@ jobs:
           python3 - <<'PY'
           import hashlib, json, os, zipfile, base64, re, pathlib
           sha = lambda data: hashlib.sha256(data).hexdigest()
-          assert sha(pathlib.Path("review.zip").read_bytes()) == "b1d6bbfd1a1b008ee59e473378493ed2e74d0da1491286f9aadc6cdacad3db1f"
+          assert sha(pathlib.Path("review.zip").read_bytes()) == "e918c71b0a23bb803251088e8a4e4bd9ae654f5b31a51f5a5ffe81e6676cb99e"
           with zipfile.ZipFile("review.zip") as z:
               raw = z.read("manifest.json")
-              assert sha(raw) == "da4194c070e40e514d55166c9301ade02eb5d80695c4929ddcb1907a606216c7"
+              assert sha(raw) == "f86448e87f2c4b3c6ba4c5575df98337f4c770255d21d020ffc17507f954fe52"
               meta = json.loads(raw)
-              assert meta['commit'] == "87a4268105da5654176e497c529d436a202c8bbf"
+              assert meta['commit'] == "27d69a407c46b5f7a2cd41fef02cb4b20b4423b7"
               assert len(meta["images"]) == 28
               found = set()
               for name, digest in sorted(meta["images"].items()):
