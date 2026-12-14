@@ -1,0 +1,50 @@
+name: Apple connection check
+"on":
+  workflow_dispatch:
+  push:
+    branches: [factory/apple-check]
+    paths: ['Factory/**', '.github/workflows/apple-check.yml']
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: node --test Factory/apple.test.mjs
+  apple:
+    needs: offline
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    environment: testflight
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Test scoped App Store Connect read access
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_PRIVATE_KEY_B64: ${{ secrets.ASC_PRIVATE_KEY_B64 }}
+          ASC_APP_ID: ${{ secrets.ASC_APP_ID }}
+        run: node Factory/apple.mjs
+      - name: Check presence of signing inputs without loading signing files
+        if: always() && !cancelled()
+        env:
+          TEAM: ${{ secrets.APPLE_TEAM_ID != '' }}
+          CERT: ${{ secrets.DISTRIBUTION_P12_B64 != '' && secrets.DISTRIBUTION_P12_PASSWORD != '' }}
+          PROFILE: ${{ secrets.APP_PROFILE_B64 != '' }}
+          WIDGET: ${{ secrets.WIDGET_PROFILE_B64 != '' }}
+        run: |
+          set -eu
+          inputs="TEAM CERT PROFILE"
+          if jq -e '.widget == true' Factory/app.json >/dev/null; then inputs="$inputs WIDGET"; fi
+          rc=0
+          for field in $inputs; do
+            if [ "${!field}" != true ]; then echo "Missing $field"; rc=1; fi
+          done
+          exit "$rc"
