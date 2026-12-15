@@ -9,6 +9,7 @@ struct MarketDetail: View {
     @Binding var favorites: String
     let live: Bool
 
+    @State private var showingChanges = false
     @Environment(\.dismiss) private var dismiss
 
     private var saved: [String] { favorites.split(separator: ",").map(String.init) }
@@ -62,6 +63,25 @@ struct MarketDetail: View {
                         ? (zh ? "取消收藏" : "Remove from favorites")
                         : (zh ? "收藏" : "Add to favorites"))
                     .accessibilityIdentifier("detail.favorite")
+                }
+            }
+        }
+        .sheet(isPresented: $showingChanges) {
+            NavigationStack {
+                Group {
+                    if live {
+                        TimelineView(.everyMinute) { tick in changesView(at: tick.date) }
+                    } else {
+                        changesView(at: date)
+                    }
+                }
+                .navigationTitle(zh ? "假期与特别时段" : "Holiday calendar")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button(zh ? "完成" : "Done") { showingChanges = false }
+                            .accessibilityIdentifier("changes.done")
+                    }
                 }
             }
         }
@@ -193,6 +213,20 @@ struct MarketDetail: View {
         let today = cal.startOfDay(for: start)
         let days = (0..<7).compactMap { cal.date(byAdding: .day, value: $0, to: today) }
         return VStack(alignment: .leading, spacing: 14) {
+            if market.group == .stocks {
+                Button { showingChanges = true } label: {
+                    HStack(spacing: 10) {
+                        Image(systemName: "calendar")
+                        Text(zh ? "90 天假期与特别时段" : "90-day holiday calendar")
+                            .font(.subheadline.bold()).multilineTextAlignment(.leading)
+                        Spacer(minLength: 2)
+                        Image(systemName: "chevron.right").font(.caption.bold())
+                    }
+                    .padding(.horizontal, 16).frame(minHeight: 52)
+                    .background(KTColor.accent.opacity(0.10), in: RoundedRectangle(cornerRadius: 16))
+                }
+                .accessibilityIdentifier("detail.changes")
+            }
             Text(zh ? "未来七天" : "Next seven days").font(.title3.bold())
             Text(zh ? "按市场当地日期展示，跨夜时段在午夜分段。"
                     : "Market-local dates. Overnight sessions split at midnight.")
@@ -264,6 +298,71 @@ struct MarketDetail: View {
         }
         .fixedSize(horizontal: false, vertical: true)
         .accessibilityElement(children: .combine)
+    }
+
+    private func changesView(at moment: Date) -> some View {
+        let plan = SessionChanges(market: market, from: moment)
+        return ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(market.id + (zh ? "  ·  90 天" : "  ·  90 days"))
+                        .font(.title2.bold())
+                    Text(plan.firstDay + "  –  " + plan.lastDay)
+                        .font(.subheadline).monospacedDigit()
+                    Text(zh ? "按市场当地日期排列" : "Dates follow the exchange calendar")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                if plan.hasGaps {
+                    Label(zh ? "部分日期尚未核实，仅列出已确认的变动。" :
+                            "Some dates are unverified. Only confirmed changes are listed.",
+                          systemImage: "exclamationmark.circle")
+                        .font(.footnote).foregroundStyle(KTColor.gold)
+                }
+                if plan.entries.isEmpty {
+                    Text(zh ? "这段时间内暂无已确认的变动。" : "No confirmed changes in this period.")
+                        .font(.headline).padding(.vertical)
+                }
+                ForEach(plan.entries) { entry in
+                    VStack(alignment: .leading, spacing: 12) {
+                        switch entry.kind {
+                        case .special(let opens, let closes):
+                            Label(entry.id + (zh ? "  ·  特别时段" : "  ·  Special hours"),
+                                  systemImage: "clock.badge.exclamationmark")
+                                .foregroundStyle(KTColor.gold)
+                            Text((zh ? "开盘  " : "Opens  ") + clock(opens, in: market.zone) +
+                                 (zh ? "  ·  市场时间" : "  ·  Market time"))
+                                .font(.footnote).foregroundStyle(.secondary)
+                            Divider()
+                            pairedTime(closes, action: zh ? "收盘" : "Close", id: entry.id)
+                        case .holiday(let reopens):
+                            Label(entry.id + (zh ? "  ·  假日休市" : "  ·  Holiday"),
+                                  systemImage: "calendar.badge.minus")
+                            Divider()
+                            if let reopens {
+                                pairedTime(reopens, action: zh ? "复市" : "Reopens", id: entry.id)
+                            } else {
+                                Text(zh ? "复市时间待确认" : "Reopening unconfirmed").font(.footnote)
+                            }
+                        }
+                    }
+                    .font(.headline).monospacedDigit()
+                    .padding(16).frame(maxWidth: .infinity, alignment: .leading)
+                    .background(KTColor.surface, in: RoundedRectangle(cornerRadius: 20))
+                }
+                scope
+            }
+            .padding(20).frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .background(KTColor.background)
+    }
+
+    private func pairedTime(_ time: Date, action: String, id: String) -> some View {
+        Group {
+            instant(time, in: market.zone, label: action)
+            instant(time, in: zone, label: zh ? "显示时区" : "Display time")
+                .foregroundStyle(KTColor.accent)
+                .accessibilityIdentifier("changes.display." + id)
+        }
     }
 
     private var scope: some View {

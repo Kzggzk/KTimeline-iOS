@@ -75,6 +75,14 @@ enum MarketCalendar {
             "11-25", "12-24"
         ], [
             "11-26": .special([Session(570, 780)])
+        ]),
+        // NYSE does not observe a substitute holiday for Saturday, Jan 1.
+        "2028": Schedule([
+            "01-17", "02-21", "04-14", "05-29", "06-19", "07-04", "09-04",
+            "11-23", "12-25"
+        ], [
+            "07-03": .special([Session(570, 780)]),
+            "11-24": .special([Session(570, 780)])
         ])
     ]
 

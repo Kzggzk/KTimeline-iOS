@@ -5,6 +5,9 @@
 - Show precise local boundaries, session breaks, holiday exceptions and an explicit estimate flag.
 - Provide bilingual market details, favorites, FX overlaps, an event queue and home screen widgets.
 
+## In review · Equity calendar
+- Browse 90 exchange dates from live or preview time, with market and display dates for exceptional closes and holiday reopenings. Verify both DST offsets and the end of NYSE 2028 coverage.
+
 ## Next candidates
 - Extend exchange-published holiday coverage, particularly product-specific overnight sessions.
 - Add opt-in, on-device reminders with preflight warnings for unverified schedules.

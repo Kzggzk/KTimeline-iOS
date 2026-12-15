@@ -1,10 +1,10 @@
 # 交易所日历核验记录
 
-核验日期为 2026-12-12。交易日按交易所本地公历日期归属。表中只覆盖所列市场的计划安排。市场时钟按交易所所在时区独立转换时间，收市时刻不属于交易区间。
+基线核验于 2026-12-12，纽交所日历于 2026-12-16 复核。交易日按交易所本地公历日期归属。表中只覆盖所列市场的计划安排。市场时钟按交易所所在时区独立转换时间，收市时刻不属于交易区间。
 
 | 市场代码 | 年份 | 交易所依据与例外 |
 | --- | --- | --- |
-| `NYSE` | 2026、2027 | [NYSE](https://www.nyse.com/trade/hours-calendars) 与 [Nasdaq](https://www.nasdaq.com/market-activity/stock-market-holiday-schedule) 的美股核心时段。2026-11-27、2026-12-24、2027-11-26 于 13:00 美东时间收盘。 |
+| `NYSE` | 2026–2028 | [NYSE](https://www.nyse.com/trade/hours-calendars) 美股核心时段。2026-11-27、2026-12-24、2027-11-26、2028-07-03、2028-11-24 于纽约 13:00 收盘。2028 元旦无补休。2028 年依据 NYSE 表，不外推到期权或延长时段。 |
 | `TSX` | 2026、2027 | [TMX](https://www.tsx.com/en/trading/calendars-and-trading-hours/calendar) 加拿大股票交易日，圣诞前夕 13:00 结束。美元结算变更不触发休市。 |
 | `B3` | 2026、2027 | [巴西 B3 2026 年历](https://www.b3.com.br/pt_br/noticias/calendario-de-negociacao-da-b3-confira-o-funcionamento-da-bolsa-em-2026.htm) 与 [2027 年公告](https://www.b3.com.br/data/files/30/44/54/98/ECAE1A108E6A2C1AAC094EA8/OC%20057-2026-VNC%20CALENDARIO%20DE%20FERIADOS%20EM%202027%20E%20FUNCIONAMENTO%20DA%20B3%20EM%2010022027%20QUARTAFEIRA%20DE%20CINZAS_PT.pdf)。另据 [2026 年修订通告](https://www.b3.com.br/data/files/FC/55/3B/12/7FE9B9109B5E99B9AC094EA8/OC%20003-2026-VNC%20ERRATA_CALENDARIO%20DE%20FERIADOS%20EM%202026%20E%20FUNCIONAMENTO%20DA%20B3%20EM%2018022026%20QUARTAFEIRA%20DE%20CINZAS_PT.pdf)，圣灰星期三按 13:00 至 17:55。 |
 | `LSE` | 2026、2027 | [伦敦证券交易所](https://www.londonstockexchange.com/en/resources/markets-products/business-days) 及 [英国政府英格兰与威尔士银行假期表](https://www.gov.uk/bank-holidays)。圣诞前夕和年末半日市于 12:30 进入收市流程。 |

@@ -69,8 +69,8 @@ struct Market: Identifiable, Hashable, Sendable {
             sessions: [Session(570, 960)],
             weekdays: Set(2...6), group: .stocks,
             url: "https://www.nyse.com/trade/hours-calendars",
-            noteZH: "纽约证交所与纳斯达克股票常规时段，不含盘前盘后。",
-            noteEN: "Regular NYSE and Nasdaq equities only. Extended hours excluded."
+            noteZH: "美股核心时段采用纽交所日历，不含盘前盘后及期权。",
+            noteEN: "Core equities follow the NYSE calendar. Excludes extended hours and options."
         ),
         Market(
             id: "TSX", zh: "多伦多", en: "Toronto",

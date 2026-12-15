@@ -91,8 +91,10 @@ final class MarketCatalogTests: XCTestCase {
 
     func testUSCoverageDoesNotLeakIntoNextYear() throws {
         let result = MarketClock.snapshot(try venue("NYSE"), at: try utc("2027-12-31 22:00:00"))
-        XCTAssertFalse(result.isVerified)
+        XCTAssertTrue(result.isVerified)
         XCTAssertEqual(result.nextOpen, try utc("2028-01-03 14:30:00"))
+        let beyond = MarketClock.snapshot(try venue("NYSE"), at: try utc("2028-12-29 22:00:00"))
+        XCTAssertFalse(beyond.isVerified)
     }
 
     func testChinaFuturesHolidayEveDoesNotHaveANightSession() throws {

@@ -49,6 +49,19 @@ final class TimelineUITests: XCTestCase {
         }
         XCTAssertEqual(favorite.label, canAdd)
         capture("\(prefix)-02-detail")
+        let changes = app.buttons["detail.changes"].firstMatch
+        try visible(changes, in: app)
+        changes.tap()
+        let done = app.buttons["changes.done"].firstMatch
+        try visible(done, in: app)
+        let converted = app.descendants(matching: .any)["changes.display.2026-12-24"].firstMatch
+        try visible(converted, in: app, control: false)
+        XCTAssertTrue(converted.label.contains("2026-12-25"))
+        XCTAssertTrue(converted.label.contains("02:00"))
+        capture("\(prefix)-08-holidays")
+        done.tap()
+        try waitFor("dismiss calendar") { done.exists == false }
+        try visible(favorite, in: app)
         favorite.tap()
         try waitFor("saved NYSE favorite") { favorite.label == canRemove }
         try visible(close, in: app)
