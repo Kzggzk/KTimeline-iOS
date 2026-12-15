@@ -81,7 +81,17 @@ final class MarketCatalogTests: XCTestCase {
     func testEuronextProvisionalHoursNotLabelledVerified() throws {
         let result = MarketClock.snapshot(try venue("PAR"), at: try utc("2026-12-24 09:30:00"))
         XCTAssertFalse(result.isVerified)
-        XCTAssertNotNil(result.nextChange)
+        XCTAssertTrue(result.isShortDay)
+        XCTAssertEqual(result.state, .unknown)
+        XCTAssertNil(result.nextChange)
+    }
+
+    func testUnpublishedRegularScheduleRetainsEstimatedBoundary() throws {
+        let estimate = MarketClock.snapshot(try venue("PAR"), at: try utc("2028-01-11 09:30:00"))
+        XCTAssertFalse(estimate.isVerified)
+        XCTAssertFalse(estimate.isShortDay)
+        XCTAssertEqual(estimate.state, .open)
+        XCTAssertEqual(estimate.nextChange, try utc("2028-01-11 16:30:00"))
     }
 
     func testKnownHolidayInOtherwiseUnpublishedYearCannotImplyCoverage() throws {
