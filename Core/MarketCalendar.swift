@@ -4,6 +4,7 @@ enum DayRule: Sendable {
     case regular
     case closed
     case special([Session])
+    case shortDayPending
     case unverified
 }
 
@@ -28,6 +29,10 @@ enum MarketCalendar {
 
     static func rule(for market: Market, day: String) -> DayRule {
         guard day.utf8.count == 10 else { return .unverified }
+        // The NZX notice ends on 4 January. Never infer full-year coverage.
+        if market.id == "NZX", day == "2028-01-03" || day == "2028-01-04" {
+            return .closed
+        }
         if day == "2025-12-31", ["SHFE", "DCE", "CZCE", "INE"].contains(market.id) {
             return .special([Session(540, 615), Session(630, 690), Session(810, 900)])
         }
@@ -135,14 +140,14 @@ enum MarketCalendar {
         "2026": Schedule([
             "01-01", "04-03", "04-06", "05-01", "12-25"
         ], [
-            "12-24": .unverified,
-            "12-31": .unverified
+            "12-24": .shortDayPending,
+            "12-31": .shortDayPending
         ]),
         "2027": Schedule([
             "01-01", "03-26", "03-29"
         ], [
-            "12-24": .unverified,
-            "12-31": .unverified
+            "12-24": .shortDayPending,
+            "12-31": .shortDayPending
         ])
     ]
 
@@ -289,8 +294,8 @@ enum MarketCalendar {
             "01-01", "01-04", "02-08", "03-26", "03-29", "04-26", "06-07", "06-25",
             "10-25", "12-27", "12-28"
         ], [
-            "12-24": .unverified,
-            "12-31": .unverified
+            "12-24": .shortDayPending,
+            "12-31": .shortDayPending
         ])
     ]
 

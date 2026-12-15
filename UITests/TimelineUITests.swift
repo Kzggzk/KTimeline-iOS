@@ -59,6 +59,20 @@ final class TimelineUITests: XCTestCase {
         XCTAssertTrue(converted.label.contains("2026-12-25"))
         XCTAssertTrue(converted.label.contains("02:00"))
         capture("\(prefix)-08-holidays")
+        let opens = app.buttons["changes.open.2026-12-24"].firstMatch
+        let closes = app.buttons["changes.close.2026-12-24"].firstMatch
+        try visible(opens, in: app)
+        try visible(closes, in: app)
+        XCTAssertFalse(opens.frame.intersects(closes.frame))
+        opens.tap()
+        try waitFor("Beijing opening on the same day") {
+            converted.label.contains("2026-12-24") && converted.label.contains("22:30")
+        }
+        capture("\(prefix)-09-opening")
+        closes.tap()
+        try waitFor("Beijing closing on the next day") {
+            converted.label.contains("2026-12-25") && converted.label.contains("02:00")
+        }
         done.tap()
         try waitFor("dismiss calendar") { done.exists == false }
         try visible(favorite, in: app)
@@ -68,6 +82,22 @@ final class TimelineUITests: XCTestCase {
         close.tap()
         try waitFor("detail dismissal") { close.exists == false }
         try visible(nyse, in: app)
+
+        let paris = app.buttons["market.PAR"].firstMatch
+        try visible(paris, in: app)
+        paris.tap()
+        try visible(changes, in: app)
+        changes.tap()
+        try visible(done, in: app)
+        let pending = app.staticTexts["changes.pending.2026-12-24"].firstMatch
+        try visible(pending, in: app, control: false)
+        XCTAssertFalse(converted.exists)
+        capture("\(prefix)-10-pending")
+        done.tap()
+        try waitFor("dismiss pending calendar") { done.exists == false }
+        try visible(close, in: app)
+        close.tap()
+        try waitFor("Paris detail dismissal") { close.exists == false }
 
         for (group, symbol, page) in [
             ("digital", "BTC", "03-digital"),
