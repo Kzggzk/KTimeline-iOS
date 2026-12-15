@@ -78,7 +78,9 @@ struct MarketLine: Identifiable {
         case .closed: return zh ? "休市" : "Closed"
         case .breakTime: return zh ? "间休" : "Break"
         case .open: return zh ? "交易中" : "Open"
-        case .unknown: return zh ? "待核实" : "Unknown"
+        case .unknown:
+            if status.isShortDay { return zh ? "半日市 · 时间待核" : "Half day · Hours pending" }
+            return zh ? "待核实" : "Unknown"
         }
     }
     func action(_ zh: Bool) -> String {

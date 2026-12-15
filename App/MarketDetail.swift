@@ -9,6 +9,7 @@ struct MarketDetail: View {
     @Binding var favorites: String
     let live: Bool
 
+    @State private var showingOpen: Set<String> = []
     @State private var showingChanges = false
     @Environment(\.dismiss) private var dismiss
 
@@ -105,7 +106,10 @@ struct MarketDetail: View {
                         .frame(width: 7, height: 7)
                     Text(status(now.state)).font(.subheadline.weight(.semibold))
                     Spacer(minLength: 4)
-                    if now.isVerified == false {
+                    if now.state == .unknown && now.isShortDay {
+                        Text(zh ? "半日市" : "Half day")
+                            .font(.caption.bold()).foregroundStyle(KTColor.gold)
+                    } else if now.isVerified == false {
                         Text(zh ? "估算" : "Estimated")
                             .font(.caption.bold()).foregroundStyle(KTColor.gold)
                     }
@@ -126,10 +130,16 @@ struct MarketDetail: View {
                     instant(next, in: market.zone, label: zh ? "市场时间" : "Market time")
                     instant(next, in: zone, label: zh ? "显示时区" : "Display time")
                 } else {
-                    Text(market.isContinuous
+                    if now.state == .unknown && now.isShortDay {
+                        Text(zh ? "已确认缩短交易，具体时间待核实。" :
+                                 "Short session confirmed. Exact hours pending.")
+                            .font(.headline)
+                    } else {
+                        Text(market.isContinuous
                          ? (zh ? "全天交易，无固定收盘时间。" : "Trades around the clock with no scheduled close.")
                          : (zh ? "暂无下一时段，请查看市场公告。" : "No upcoming session found. Check the market notice."))
-                        .font(.headline)
+                            .font(.headline)
+                    }
                     Divider()
                     instant(moment, in: market.zone, label: zh ? "市场时间" : "Market time")
                     instant(moment, in: zone, label: zh ? "显示时区" : "Display time")
@@ -254,6 +264,7 @@ struct MarketDetail: View {
         var notes: [String] = []
         var estimated = spans.contains { $0.isVerified == false }
         switch rule {
+        case .shortDayPending: notes.append(zh ? "半日市 · 时间待核" : "Half day · Hours pending")
         case .unverified: estimated = true
         case .special(let hours):
             let regular = market.sessions(on: day, day: weekday)
@@ -323,37 +334,68 @@ struct MarketDetail: View {
                         .font(.headline).padding(.vertical)
                 }
                 ForEach(plan.entries) { entry in
-                    VStack(alignment: .leading, spacing: 12) {
-                        switch entry.kind {
-                        case .special(let opens, let closes):
-                            Label(entry.id + (zh ? "  ·  特别时段" : "  ·  Special hours"),
-                                  systemImage: "clock.badge.exclamationmark")
-                                .foregroundStyle(KTColor.gold)
-                            Text((zh ? "开盘  " : "Opens  ") + clock(opens, in: market.zone) +
-                                 (zh ? "  ·  市场时间" : "  ·  Market time"))
-                                .font(.footnote).foregroundStyle(.secondary)
-                            Divider()
-                            pairedTime(closes, action: zh ? "收盘" : "Close", id: entry.id)
-                        case .holiday(let reopens):
-                            Label(entry.id + (zh ? "  ·  假日休市" : "  ·  Holiday"),
-                                  systemImage: "calendar.badge.minus")
-                            Divider()
-                            if let reopens {
-                                pairedTime(reopens, action: zh ? "复市" : "Reopens", id: entry.id)
-                            } else {
-                                Text(zh ? "复市时间待确认" : "Reopening unconfirmed").font(.footnote)
-                            }
-                        }
-                    }
-                    .font(.headline).monospacedDigit()
-                    .padding(16).frame(maxWidth: .infinity, alignment: .leading)
-                    .background(KTColor.surface, in: RoundedRectangle(cornerRadius: 20))
+                    calendarCard(entry)
                 }
                 scope
             }
             .padding(20).frame(maxWidth: .infinity, alignment: .leading)
         }
         .background(KTColor.background)
+    }
+
+    private func calendarCard(_ entry: SessionChanges.Entry) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            switch entry.kind {
+            case .shortDayPending:
+                Label(entry.id + (zh ? "  ·  半日市" : "  ·  Half day"), systemImage: "clock")
+                    .foregroundStyle(KTColor.gold)
+                Text(zh ? "具体交易时间待核实，请查看交易所公告。" :
+                        "Exact hours pending. Check the exchange notice.")
+                    .font(.subheadline).fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("changes.pending." + entry.id)
+            case .special(let opens, let closes):
+                Label(entry.id + (zh ? "  ·  特别时段" : "  ·  Special hours"),
+                      systemImage: "clock.badge.exclamationmark")
+                    .foregroundStyle(KTColor.gold)
+                let opening = showingOpen.contains(entry.id)
+                HStack(spacing: 8) {
+                    timeButton(entry.id, time: opens, open: true, selected: opening)
+                    timeButton(entry.id, time: closes, open: false, selected: opening == false)
+                }
+                let action = opening ? (zh ? "开盘" : "Open") : (zh ? "收盘" : "Close")
+                pairedTime(opening ? opens : closes, action: action, id: entry.id)
+            case .holiday(let reopens):
+                Label(entry.id + (zh ? "  ·  假日休市" : "  ·  Holiday"),
+                      systemImage: "calendar.badge.minus")
+                Divider()
+                if let reopens {
+                    pairedTime(reopens, action: zh ? "复市" : "Reopens", id: entry.id)
+                } else {
+                    Text(zh ? "复市时间待确认" : "Reopening unconfirmed").font(.footnote)
+                }
+            }
+        }
+        .font(.headline).monospacedDigit()
+        .padding(16).frame(maxWidth: .infinity, alignment: .leading)
+        .background(KTColor.surface, in: RoundedRectangle(cornerRadius: 20))
+    }
+
+    private func timeButton(_ day: String, time: Date, open: Bool, selected: Bool) -> some View {
+        let title = open ? (zh ? "开盘" : "Open") : (zh ? "收盘" : "Close")
+        return Button {
+            if open { showingOpen.insert(day) } else { showingOpen.remove(day) }
+        } label: {
+            Text(title + "  " + clock(time, in: market.zone))
+                .font(.subheadline.weight(.semibold)).monospacedDigit()
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .foregroundStyle(selected ? KTColor.accent : Color.primary)
+                .background(selected ? KTColor.accent.opacity(0.14) : KTColor.background,
+                            in: RoundedRectangle(cornerRadius: 12))
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityIdentifier((open ? "changes.open." : "changes.close.") + day)
     }
 
     private func pairedTime(_ time: Date, action: String, id: String) -> some View {

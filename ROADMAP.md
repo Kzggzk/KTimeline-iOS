@@ -8,6 +8,10 @@
 ## In review · Equity calendar
 - Browse 90 exchange dates from live or preview time, with market and display dates for exceptional closes and holiday reopenings. Verify both DST offsets and the end of NYSE 2028 coverage.
 
+## In review · Half days
+- Switch between opening and closing instants in special-session cards. Separate announced half days with pending times from regular weekly estimates.
+- Check the Paris/Amsterdam trading appendix and NZX Main Board hours before replacing pending dates with precise minutes.
+
 ## Next candidates
 - Extend exchange-published holiday coverage, particularly product-specific overnight sessions.
 - Add opt-in, on-device reminders with preflight warnings for unverified schedules.

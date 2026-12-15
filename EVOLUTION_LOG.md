@@ -1,5 +1,9 @@
 # Evolution log
 
+## Pending review · Half days / 半日市
+- 特别时段可点选开盘或收盘，对照两地日期和时差。巴黎与阿姆斯特丹、新西兰六个待核半日市不再显示全天交易或推算收盘。新增新西兰 2028 年 1 月 3 日和 4 日补休。
+- Select Open or Close for a two-zone comparison. Six half days with pending hours no longer draw a full session or count past an unresolved boundary. NZX substitute holidays are scoped to January 3–4, 2028.
+
 ## Pending review · Equity calendar / 股票日历
 - 股票详情新增 90 天假期与特别时段，按交易所当地日期列出变动，对照两地的收盘、复市日期与时间。未确认的日期提示缺口。
 - Added a 90-day equity calendar with paired closing and reopening times, including date changes and an explicit coverage warning.

@@ -42,6 +42,8 @@ enum MarketClock {
         let verified: Bool
         let shortened: Bool
 
+        var hoursPending: Bool { shortened && idle == .unknown }
+
         func inBreak(at date: Date) -> Bool {
             guard let first = sessions.first, let last = sessions.last else { return false }
             return first.end <= date && date < last.start &&
@@ -122,6 +124,8 @@ enum MarketClock {
             idle = hours.isEmpty ? .holiday : .closed
             shortened = hours.isEmpty == false &&
                 minutes(hours) < minutes(regular.isEmpty ? market.sessions : regular)
+        case .shortDayPending:
+            return TradingDay(sessions: [], idle: .unknown, verified: false, shortened: true)
         case .unverified:
             verified = false
         }
@@ -188,6 +192,10 @@ enum MarketClock {
         let cal = calendar(market.zone)
         let today = window(date, in: cal)
         let local = schedule(market, on: today, in: cal)
+        if local.hoursPending {
+            return MarketSnapshot(state: .unknown, nextChange: nil, nextOpen: nil, nextClose: nil,
+                                  isVerified: false, isShortDay: true)
+        }
         if market.isContinuous, local.sessions.contains(where: { $0.contains(date) }) {
             // The reference spot schedule has no closing bell, including at midnight.
             return MarketSnapshot(state: .open, nextChange: nil, nextOpen: nil, nextClose: nil,
@@ -198,7 +206,8 @@ enum MarketClock {
             nearby.append(schedule(market, on: window(prior, in: cal), in: cal))
         }
         var day = window(today.end, in: cal)
-        nearby.append(schedule(market, on: day, in: cal))
+        let tomorrow = schedule(market, on: day, in: cal)
+        nearby.append(tomorrow)
         let active = nearby.first { item in item.sessions.contains { $0.contains(date) } }
         let pause = nearby.first { $0.inBreak(at: date) }
         let source = active ?? pause ?? local
@@ -214,13 +223,17 @@ enum MarketClock {
         var spans = merged(nearby.flatMap(\.sessions).filter { $0.end > date })
         // Inspect an additional day beyond a candidate close to account for
         // negative opening minutes. Do not invent a close at the search horizon.
+        // Never skip a known short session to count down to a later regular one.
+        var pending = tomorrow.hoursPending
         for _ in 0..<30 {
+            if pending { break }
             if let following = spans.first(where: { $0.start > date }), following.end < day.start {
                 break
             }
             guard day.end > day.start else { break }
             day = window(day.end, in: cal)
             let data = schedule(market, on: day, in: cal)
+            pending = data.hoursPending
             spans = merged(spans + data.sessions)
         }
         let upcoming = spans.first { $0.start > date && $0.start < day.start }
@@ -228,7 +241,7 @@ enum MarketClock {
         let change = state == .open ? closing?.end : upcoming?.start
         let boundaryVerified = state == .open ? closing?.isVerified : upcoming?.isVerified
         return MarketSnapshot(state: state, nextChange: change, nextOpen: upcoming?.start,
-                              nextClose: closing?.end, isVerified: source.verified && (boundaryVerified ?? true),
+                              nextClose: closing?.end, isVerified: source.verified && (boundaryVerified ?? (pending == false)),
                               isShortDay: source.shortened)
     }
 }

@@ -5,6 +5,7 @@ import Foundation
 struct SessionChanges: Sendable {
     struct Entry: Identifiable, Sendable {
         enum Kind: Sendable {
+            case shortDayPending
             case holiday(reopens: Date?)
             case special(opens: Date, closes: Date)
         }
@@ -30,6 +31,8 @@ struct SessionChanges: Sendable {
             switch MarketCalendar.rule(for: market, day: key) {
             case .regular: break
             case .unverified: gaps = true
+            case .shortDayPending:
+                changes.append(Entry(id: key, kind: .shortDayPending))
             case .closed:
                 let state = MarketClock.snapshot(market, at: day.start)
                 let next = state.isVerified ? state.nextOpen : nil
