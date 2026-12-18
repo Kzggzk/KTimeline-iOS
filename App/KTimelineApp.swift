@@ -243,6 +243,7 @@ private struct Preferences: View {
                     }
                 }.font(.subheadline)
                 Section(zh ? "更新日志 · 1.0.0" : "Release notes · 1.0.0") {
+                    Text(zh ? "期货页新增 2027 夜盘日历。切换时区看节前收盘、节后复市和夜盘恢复，覆盖黄金 AU、原油 SC、铁矿石 I、白糖 SR。" : "New 2027 night calendar in Futures. Switch zones to compare holiday closes, reopenings and the first night back for AU, SC, I and SR.")
                     Text(zh ? "在特别时段卡片点开盘或收盘，对照两地日期。半日市时间待核时暂停倒计时。补入新西兰 2028 年元旦补休。" : "Tap Open or Close to compare dates across zones. Half days awaiting exact hours no longer show a countdown. Added NZX substitute holidays for New Year 2028.")
                     Text(zh ? "股票市场详情新增 90 天假期与特别时段。对照两地日期查看收盘和复市时间。纽交所日历已覆盖至 2028 年。" : "See 90 days of holidays and special hours in equity details. Compare closing and reopening dates across zones. NYSE coverage now runs through 2028.")
                     Text(zh ? "新增 38 个市场、交易日程、七日时段、外汇重叠和桌面小组件。支持夏令时、跨日交易和提前收市。" : "38 market schedules, event countdowns, seven-day sessions, FX overlaps and home screen widgets. Includes DST, overnight trading and early closes.")

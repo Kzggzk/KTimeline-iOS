@@ -33,7 +33,7 @@ enum MarketCalendar {
         if market.id == "NZX", day == "2028-01-03" || day == "2028-01-04" {
             return .closed
         }
-        if day == "2025-12-31", ["SHFE", "DCE", "CZCE", "INE"].contains(market.id) {
+        if NightBreak.contracts.contains(market.id), day == "2025-12-31" || NightBreak.eves.contains(day) {
             return .special([Session(540, 615), Session(630, 690), Session(810, 900)])
         }
         let years: [String: Schedule]
@@ -310,7 +310,14 @@ enum MarketCalendar {
             "04-30": .special([Session(540, 615), Session(630, 690), Session(810, 900)]),
             "06-18": .special([Session(540, 615), Session(630, 690), Session(810, 900)]),
             "09-24": .special([Session(540, 615), Session(630, 690), Session(810, 900)]),
-            "09-30": .special([Session(540, 615), Session(630, 690), Session(810, 900)]),
+            "09-30": .special([Session(540, 615), Session(630, 690), Session(810, 900)])
+        ]),
+        // Weekends, including make-up work days, are already closed.
+        "2027": Schedule([
+            "01-01", "02-05", "02-08", "02-09", "02-10", "02-11", "02-12",
+            "04-05", "05-03", "05-04", "05-05", "06-09", "09-15",
+            "10-01", "10-04", "10-05", "10-06", "10-07"
+        ], [
             "12-31": .unverified
         ])
     ]

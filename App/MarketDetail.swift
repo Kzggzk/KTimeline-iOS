@@ -270,7 +270,9 @@ struct MarketDetail: View {
             let regular = market.sessions(on: day, day: weekday)
             let actualMinutes = hours.reduce(0) { $0 + $1.end - $1.start }
             let normalMinutes = regular.reduce(0) { $0 + $1.end - $1.start }
-            if actualMinutes < normalMinutes {
+            if NightBreak.contracts.contains(market.id) {
+                notes.append(zh ? "当晚无夜盘" : "No evening session")
+            } else if actualMinutes < normalMinutes {
                 notes.append(zh ? "缩短交易" : "Short day")
             } else {
                 notes.append(zh ? "特别时段" : "Special hours")
