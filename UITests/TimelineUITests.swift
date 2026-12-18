@@ -107,6 +107,7 @@ final class TimelineUITests: XCTestCase {
             try selectFilter(group, in: app)
             try visible(app.buttons["market.\(symbol)"].firstMatch, in: app)
             capture("\(prefix)-\(page)")
+            if group == "futures" { try checkNights(app, prefix: prefix) }
         }
 
         try visible(agenda, in: app)
@@ -122,6 +123,43 @@ final class TimelineUITests: XCTestCase {
             .matching(NSPredicate(format: "identifier IN %@", ["fx.root", "fx.page"] as NSArray)).firstMatch
         try visible(fxPage, in: app, control: false)
         capture("\(prefix)-07-fx")
+    }
+
+    @MainActor
+    private func checkNights(_ app: XCUIApplication, prefix: String) throws {
+        let button = app.buttons["futures.nights"].firstMatch
+        try visible(button, in: app)
+        button.tap()
+        let done = app.buttons["nights.done"].firstMatch
+        try visible(done, in: app)
+        let ny = app.buttons["nights.America/New_York"].firstMatch
+        let bj = app.buttons["nights.Asia/Shanghai"].firstMatch
+        try visible(ny, in: app)
+        try visible(bj, in: app)
+        XCTAssertFalse(ny.frame.intersects(bj.frame))
+        let first = app.descendants(matching: .any)["nights.reopen.2026-12-31"].firstMatch
+        try visible(first, in: app, control: false)
+        XCTAssertTrue(first.label.contains("2027-01-04") && first.label.contains("09:00"))
+        capture("\(prefix)-11-beijing")
+        XCTAssertTrue(bj.isSelected)
+        ny.tap()
+        try waitFor("reopening on the previous day in New York") {
+            ny.isSelected && first.label.contains("2027-01-03") && first.label.contains("20:00")
+        }
+        let night = app.descendants(matching: .any)["nights.night.2026-12-31"].firstMatch
+        try visible(night, in: app, control: false)
+        XCTAssertTrue(night.label.contains("2027-01-04") && night.label.contains("08:00"))
+        capture("\(prefix)-12-newyork")
+        try visible(bj, in: app)
+        XCTAssertFalse(bj.isSelected)
+        bj.tap()
+        try waitFor("return to exchange local time") {
+            bj.isSelected && first.label.contains("2027-01-04") && first.label.contains("09:00")
+                && night.label.contains("21:00")
+        }
+        XCTAssertFalse(ny.isSelected)
+        done.tap()
+        try waitFor("night calendar closed") { done.exists == false }
     }
 
     @MainActor

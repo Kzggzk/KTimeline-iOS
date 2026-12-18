@@ -1,5 +1,10 @@
 # Evolution log
 
+## 2026-12-19 · China futures / 国内期货
+- 期货页新增夜盘日历。四个代表合约覆盖 2027 年 18 个休市工作日与 7 个节前停夜盘安排。切换北京、纽约或看板时区查看节前收盘、节后复市与首个恢复夜盘。
+- Added a holiday night calendar for AU, SC, I and SR. See the final close, first reopening and first resumed evening in the chosen zone. Preserve overnight tails and distinguish weekend workdays from trading days.
+- The 2027 year-end evening remains provisional. No release or signing implied.
+
 ## Pending review · Half days / 半日市
 - 特别时段可点选开盘或收盘，对照两地日期和时差。巴黎与阿姆斯特丹、新西兰六个待核半日市不再显示全天交易或推算收盘。新增新西兰 2028 年 1 月 3 日和 4 日补休。
 - Select Open or Close for a two-zone comparison. Six half days with pending hours no longer draw a full session or count past an unresolved boundary. NZX substitute holidays are scoped to January 3–4, 2028.

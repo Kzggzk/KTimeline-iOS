@@ -23,6 +23,7 @@ struct MarketBoard: View {
     @State private var category: Category = .all
     @State private var openOnly = false
     @State private var search = false
+    @State private var showNights = false
     @State private var query = ""
     private var rows: [MarketLine] {
         board.lines.filter { row in
@@ -64,7 +65,19 @@ struct MarketBoard: View {
                 } else {
                     Text(zh ? "\(rows.count) 个市场" : (rows.count == 1 ? "1 market" : "\(rows.count) markets"))
                         .foregroundStyle(.secondary).font(.caption)
-                    Spacer()
+                    Spacer(minLength: 0)
+                    if category == .futures {
+                        Button { showNights = true } label: {
+                            ViewThatFits(in: .horizontal) {
+                                Label(zh ? "夜盘日历" : "Night breaks", systemImage: "moon.stars")
+                                    .font(.caption.bold()).fixedSize()
+                                Image(systemName: "moon.stars").frame(minWidth: 36)
+                            }
+                            .frame(minHeight: 44)
+                        }
+                        .accessibilityLabel(zh ? "夜盘日历" : "Night breaks")
+                        .accessibilityIdentifier("futures.nights")
+                    }
                 }
                 Button {
                     openOnly.toggle()
@@ -104,6 +117,9 @@ struct MarketBoard: View {
                         .font(.footnote).foregroundStyle(.secondary).padding(.vertical, 18)
                 }
             }.id(category).scrollDismissesKeyboard(.interactively)
+        }
+        .sheet(isPresented: $showNights) {
+            NightCalendar(zh: zh, display: board.zone)
         }
     }
 }
