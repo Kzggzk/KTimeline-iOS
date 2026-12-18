@@ -141,6 +141,7 @@ final class TimelineUITests: XCTestCase {
         try visible(first, in: app, control: false)
         XCTAssertTrue(first.label.contains("2027-01-04") && first.label.contains("09:00"))
         capture("\(prefix)-11-beijing")
+        XCTAssertTrue(bj.isSelected)
         ny.tap()
         try waitFor("reopening on the previous day in New York") {
             ny.isSelected && first.label.contains("2027-01-03") && first.label.contains("20:00")
@@ -149,8 +150,14 @@ final class TimelineUITests: XCTestCase {
         try visible(night, in: app, control: false)
         XCTAssertTrue(night.label.contains("2027-01-04") && night.label.contains("08:00"))
         capture("\(prefix)-12-newyork")
+        try visible(bj, in: app)
+        XCTAssertFalse(bj.isSelected)
         bj.tap()
-        try waitFor("return to exchange local time") { bj.isSelected && first.label.contains("09:00") }
+        try waitFor("return to exchange local time") {
+            bj.isSelected && first.label.contains("2027-01-04") && first.label.contains("09:00")
+                && night.label.contains("21:00")
+        }
+        XCTAssertFalse(ny.isSelected)
         done.tap()
         try waitFor("night calendar closed") { done.exists == false }
     }

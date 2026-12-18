@@ -66,6 +66,7 @@ struct NightCalendar: View {
                 .frame(maxWidth: .infinity, minHeight: 44)
                 .background(selected == value ? KTColor.accent.opacity(0.13) : Color.clear,
                             in: RoundedRectangle(cornerRadius: 12))
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(selected == value ? .isSelected : [])
